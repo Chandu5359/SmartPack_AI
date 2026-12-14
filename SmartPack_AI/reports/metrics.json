@@ -1,0 +1,39 @@
+{
+  "rows_train": 21600,
+  "rows_test": 5400,
+  "scenarios_test": 300,
+  "mae": 0.0488,
+  "r2": 0.9195,
+  "ranking": {
+    "model": {
+      "top1_accuracy": 0.56,
+      "top3_hit_rate": 0.9
+    },
+    "ahp_topsis": {
+      "top1_accuracy": 0.5933,
+      "top3_hit_rate": 0.87
+    },
+    "popularity_baseline": {
+      "top1_accuracy": 0.26,
+      "top3_hit_rate": 0.5767
+    },
+    "noise_ceiling": {
+      "top1_accuracy": 0.6733,
+      "top3_hit_rate": 0.92
+    }
+  },
+  "top_features": {
+    "storage_temp_c": 0.5518,
+    "log_target_days": 0.3857,
+    "base_shelf_days": 0.2689,
+    "o2_sens": 0.2528,
+    "cost_vs_budget": 0.1931,
+    "need_transparency": 0.1141,
+    "log_otr": 0.1028,
+    "cold_margin_c": 0.0552,
+    "grease_resistance": 0.0527,
+    "density_kg_m3": 0.0396,
+    "fat_pct": 0.0383,
+    "moisture_pct": 0.0381
+  }
+}

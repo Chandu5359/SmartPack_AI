@@ -1,0 +1,642 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote.
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\usepackage{url}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{SmartPack AI: An Intelligent System for Food Packaging Material
+Recommendation and Optimization}
+
+% ---------------------------------------------------------------
+% Replace the placeholders below with the real author details.
+% ---------------------------------------------------------------
+\author{\IEEEauthorblockN{First Author}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{Name of Institution}\\
+City, Country \\
+first.author@institution.edu}
+\and
+\IEEEauthorblockN{Second Author}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{Name of Institution}\\
+City, Country \\
+second.author@institution.edu}
+\and
+\IEEEauthorblockN{Third Author (Guide)}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{Name of Institution}\\
+City, Country \\
+guide@institution.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Selecting a food packaging material is usually a manual process driven by
+supplier advice, experience and trial-and-error storage testing, which is
+slow, costly and a source of food waste when the choice is wrong. This paper
+presents SmartPack AI, a decision-support system that recommends packaging
+materials from five inputs: the food, its storage conditions, the barrier
+properties it needs, the budget and the importance of sustainability. The
+system combines a central database of 34 foods and 18 packaging materials, a
+physics-informed shelf-life model, a classical multi-criteria decision-making
+(MCDM) ranking based on the Analytic Hierarchy Process (AHP) and TOPSIS, and a
+gradient-boosting ranking model. For every candidate material it estimates
+shelf life, cost per pack, CO$_2$ per pack and a sustainability score, and it
+explains each recommendation in plain language. On 300 unseen test scenarios
+the machine-learning (ML) model places the best material in its top three in
+90.0\% of cases, against 57.7\% for a popularity baseline and a noise ceiling
+of 92.0\%. In an external check against 2,361 real products from the Open
+Food Facts database, the packaging class most used in the market appears in
+SmartPack's top three for 85\% of the 34 foods, compared with 74\% for a naive
+``always plastic'' baseline. The system is delivered as a web application
+that lets non-expert users obtain and understand a recommendation and add
+their own foods and materials.
+\end{abstract}
+
+\begin{IEEEkeywords}
+food packaging, material selection, recommender system, multi-criteria
+decision making, AHP, TOPSIS, gradient boosting, shelf-life prediction,
+explainable AI, sustainability
+\end{IEEEkeywords}
+
+% ===============================================================
+\section{Introduction}
+% ===============================================================
+Packaging protects food from oxygen, moisture, light, grease migration and
+temperature abuse, and it therefore has a direct effect on shelf life and on
+food loss and waste~\cite{marsh2007,fao2011}. A packaging material must also
+survive the food's process (for example hot filling or retort sterilisation),
+suit the pack format, stay within budget and meet growing sustainability
+expectations. These goals conflict: aluminium foil is an excellent barrier
+but is costly and hard to recycle, whereas paperboard is recyclable but a
+poor barrier~\cite{robertson2013}.
+
+In practice the choice is made by hand. Small and medium food producers rely
+on supplier recommendations and on trial-and-error storage tests, which take
+weeks and still leave the trade-offs between protection, cost and
+environmental impact implicit. Material-selection methods from
+engineering~\cite{ashby2011} and MCDM techniques such as AHP~\cite{saaty1980}
+and TOPSIS~\cite{hwang1981} offer a structured alternative, but they need
+quantitative criteria that link a material's properties to the needs of a
+particular food under particular storage conditions.
+
+This paper presents \emph{SmartPack AI}, a system that closes this gap. Its
+contributions are:
+\begin{enumerate}
+\item a central database of food and packaging-material properties covering
+      barrier, thermal, functional, economic and environmental attributes;
+\item a shelf-life model that turns these properties and the storage
+      conditions into an estimated shelf life for any food--material pair,
+      with hard and soft feasibility constraints;
+\item two independent rankings, an AHP--TOPSIS ranking and a gradient-boosting
+      model, evaluated on unseen scenarios and against real market data;
+\item plain-language explanations combining rule-based reasons with
+      per-prediction attributions of the ML model; and
+\item a web application aimed at non-expert users, including the ability to
+      add custom foods and materials.
+\end{enumerate}
+
+The rest of the paper is organised as follows. Section~\ref{sec:related}
+reviews related work. Section~\ref{sec:system} describes the architecture and
+data, Section~\ref{sec:method} the models, and Section~\ref{sec:results} the
+results. Section~\ref{sec:app} presents the application,
+Section~\ref{sec:limits} discusses limitations, and
+Section~\ref{sec:conclusion} concludes.
+
+% ===============================================================
+\section{Related Work}\label{sec:related}
+% ===============================================================
+\textit{Food packaging science.} The functions of packaging and the
+properties of common packaging materials are well
+documented~\cite{marsh2007,robertson2013,yam2009}. Shelf life is commonly
+modelled through the kinetics of the dominant deterioration mode, with the
+temperature dependence expressed by a $Q_{10}$ factor~\cite{labuza1982}. Gas
+and water-vapour ingress through the pack is characterised by the oxygen
+transmission rate (OTR) and water-vapour transmission rate (WVTR) of the
+material~\cite{robertson2013}.
+
+\textit{Material selection and MCDM.} Systematic material selection ranks
+candidates against performance indices~\cite{ashby2011}. AHP derives
+criterion weights from pairwise comparisons and checks their
+consistency~\cite{saaty1980}, and TOPSIS ranks alternatives by their
+closeness to an ideal solution~\cite{hwang1981}. TOPSIS has been applied
+across many selection problems~\cite{behzadian2012}.
+
+\textit{Machine learning and explainability.} Gradient-boosted decision trees
+are strong learners for tabular data~\cite{friedman2001,ke2017}. Local
+explanations can be obtained with Shapley-value methods~\cite{lundberg2017} or
+with simpler occlusion (feature-perturbation) analysis~\cite{zeiler2014}, and
+global importance with permutation importance~\cite{breiman2001}.
+
+SmartPack AI combines these strands: domain models from packaging science
+supply the criteria, MCDM and ML both produce rankings, and both are
+explained to the user.
+
+% ===============================================================
+\section{System Architecture and Data}\label{sec:system}
+% ===============================================================
+\subsection{Architecture}
+Fig.~\ref{fig:arch} shows the architecture. Curated food and material tables
+are loaded into a SQLite database. A rule engine computes shelf life, cost,
+CO$_2$ and feasibility for every scenario--material pair. It feeds the
+AHP--TOPSIS ranking directly, and it labels a synthetic data set used to
+train the ML model. Both rankings and their explanations are served through
+a FastAPI back end to a Next.js/React front end.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=7mm,
+              inner sep=2pt, fill=white, text width=#1},
+  box/.default=19mm,
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+  \node[box]          (csv)  at (-2.75, 0)    {Food \& material tables (CSV)};
+  \node[box=14mm]     (db)   at (0, 0)       {SQLite database};
+  \node[box]          (user) at (2.75, 0)    {User-added items};
+  \node[box=40mm]     (rule) at (0, -1.25)   {Rule engine: shelf life, cost, CO$_2$, constraints};
+  \node[box]          (syn)  at (-1.9, -2.55) {Synthetic scenarios};
+  \node[box]          (ml)   at (-1.9, -3.8)  {Gradient-boosting ranking model};
+  \node[box]          (mcdm) at (1.9, -3.175) {AHP weights + TOPSIS};
+  \node[box=40mm]     (rec)  at (0, -5.05)   {Ranked materials + explanations};
+  \node[box=40mm]     (ui)   at (0, -6.2)    {FastAPI + Next.js web app};
+  \draw[arr] (csv) -- (db);
+  \draw[arr] (user) -- (db);
+  \draw[arr] (db) -- (rule);
+  \draw[arr] (rule.south -| syn.north) -- (syn);
+  \draw[arr] (syn) -- (ml);
+  \draw[arr] (rule.south -| mcdm.north) -- (mcdm);
+  \draw[arr] (ml.south) -- (ml.south |- rec.north);
+  \draw[arr] (mcdm.south) -- (mcdm.south |- rec.north);
+  \draw[arr] (rec) -- (ui);
+\end{tikzpicture}
+\caption{Architecture of SmartPack AI.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Materials Database}
+The database holds 18 materials: LDPE, HDPE, PP, BOPP, PET, PVC, PS, PA6,
+PLA, a PE/EVOH/PE multilayer, metallized PET/PE, an aluminium-foil/PE
+laminate, a PET/Al/PP retort laminate, uncoated and PE-coated paperboard,
+clear and amber glass, and a tinplate can. For each material it stores
+(i) barrier properties: OTR (cm$^3$/m$^2$/day at 23\,$^\circ$C) and WVTR
+(g/m$^2$/day at 38\,$^\circ$C, 90\% RH) at a typical thickness, and a humidity
+sensitivity flag for EVOH and nylon; (ii) physical properties: density,
+thickness and service-temperature range; (iii) functional properties: light
+barrier, transparency, grease resistance, wet strength, pack format,
+liquid-tightness and pressure rating; (iv) economic data: price per kilogram
+and conversion cost per pack; and (v) environmental data: CO$_2$ emission
+factor, recyclability and biodegradability. Values are typical figures from
+the packaging literature~\cite{robertson2013,yam2009} and industry
+eco-profiles~\cite{plasticseurope}; they illustrate the method and are not
+certified data.
+
+\subsection{Foods Database}
+The 34 foods span 17 categories, including snacks, bakery, dairy, meat,
+seafood, fresh produce, frozen foods, beverages and spreads. Each food has
+moisture and fat content, water activity $a_w$, pH, sensitivity scores in
+$[0,1]$ for oxygen, moisture, light and grease, a respiration flag for fresh
+produce, its physical state (solid, liquid or carbonated), storage class
+(ambient, chilled or frozen), process (none, hot fill or retort) and a base
+shelf life under good packaging. Composition follows USDA FoodData
+Central~\cite{usdafdc} and shelf lives follow USDA FoodKeeper
+guidance~\cite{foodkeeper}.
+
+\subsection{Synthetic Training Data}
+No public data set records the best packaging material for a food under
+given conditions. A labelled set was therefore generated: 1,500 scenarios
+were sampled, each with a random food, a storage temperature within its
+class, 30--95\% RH, a target shelf life of 30--120\% of the base value, a
+budget level (low, medium or high), a sustainability priority in $[0,1]$ and,
+in 30\% of cases, a transparency requirement. Pairing every scenario with all
+18 materials gives 27,000 rows. Each row is labelled with the rule-engine
+suitability score (Section~\ref{sec:rule}) plus Gaussian noise
+($\sigma = 0.03$) that simulates disagreement between human experts.
+
+% ===============================================================
+\section{Methodology}\label{sec:method}
+% ===============================================================
+\subsection{Shelf-Life Model}
+Shelf life $SL$ of a food in a material is estimated as
+\begin{equation}
+SL = SL_{\text{base}}\, f_T \,\min(f_{O_2}, f_{H_2O})\, f_{\text{resp}}\,
+     f_{\text{light}}\, f_{\text{grease}}.
+\label{eq:sl}
+\end{equation}
+
+\textit{Effective barrier.} OTR and WVTR are corrected to the storage
+temperature $T$ by assuming they double for every 10\,$^\circ$C. For
+humidity-sensitive polymers the OTR rises by up to $10\times$ at high RH, and
+the WVTR scales with the gap between the food's water activity and the
+ambient humidity.
+
+\textit{Barrier factors.} With food sensitivities $s_{O_2}, s_{H_2O}\in[0,1]$,
+the required transmission rates are
+$\text{OTR}_{\text{req}} = 10^{4.5 - 4.5 s_{O_2}}$ and
+$\text{WVTR}_{\text{req}} = 10^{3 - 3 s_{H_2O}}$, and
+\begin{equation}
+f_{x} = \min\!\left(1.3,\;
+        \left(\frac{x_{\text{req}}}{x_{\text{eff}}}\right)^{0.3}\right),
+\qquad x \in \{\text{OTR}, \text{WVTR}\}.
+\end{equation}
+A barrier better than required can extend shelf life by at most 30\%,
+whereas a worse one shortens it with a power law.
+
+\textit{Temperature.} A $Q_{10}$ model~\cite{labuza1982} relates the storage
+temperature to the reference temperature $T_{\text{ref}}$ of the food's
+storage class (25, 4 or $-18\,^\circ$C):
+\begin{equation}
+f_T = Q_{10}^{\,(T_{\text{ref}} - T)/10},
+\end{equation}
+with $Q_{10}=2$ for dry foods ($a_w<0.6$) and $Q_{10}=3$ otherwise.
+
+\textit{Respiration, light and grease.} Respiring produce needs an OTR of at
+least 1,500\,cm$^3$/m$^2$/day to avoid anaerobic spoilage; $f_{\text{resp}}$
+penalises less permeable films. $f_{\text{light}}$ and $f_{\text{grease}}$
+scale with the food's sensitivity times the material's shortfall in light
+barrier or grease resistance.
+
+\subsection{Feasibility Constraints}
+A feasibility factor $F\in(0,1]$ captures constraints. A material is
+effectively excluded ($F\le 0.05$) if the process or storage temperature
+exceeds its maximum service temperature (e.g., retort at 121\,$^\circ$C), if
+storage is below its minimum service temperature, if a liquid is placed in a
+format that is not liquid-tight, or if a carbonated drink is placed in a
+format that is not pressure-rated. Softer penalties apply to opaque packs
+when transparency is required ($\times 0.3$) and to poor wet strength in
+humid conditions.
+
+\subsection{Cost and Sustainability}
+For a standard pack area $A=0.06$\,m$^2$, pack mass is $m = A\,t\,\rho$ for
+thickness $t$ and density $\rho$. Cost per pack is $C = m\,p + c_{\text{conv}}$
+for material price $p$ and conversion cost $c_{\text{conv}}$, and CO$_2$ per
+pack is $m\,e$ for emission factor $e$. The sustainability score is
+\begin{equation}
+S = 0.4\,r + 0.2\,b + 0.4\,(1 - \widetilde{\text{CO}_2}),
+\end{equation}
+where $r$ is recyclability, $b$ biodegradability and
+$\widetilde{\text{CO}_2}\in[0,1]$ the log-normalised CO$_2$ per pack.
+
+\subsection{Rule-Based Suitability Score}\label{sec:rule}
+The technical fit of a material for a target shelf life $SL^*$ is
+$\tau = 1/(1 + (SL^*/SL)^3)$, and the cost score is
+$\kappa = 1/(1 + (C/B)^3)$ for the user's budget $B$. The suitability score is
+\begin{equation}
+R = F\,\sqrt{\tau}\,\big(w_t\,\tau + w_c\,\kappa + w_s\,S\big)\,\beta,
+\label{eq:rule}
+\end{equation}
+with $w_s = 0.1 + 0.4\,\pi$ for sustainability priority $\pi$, $w_c = 0.25$ and
+$w_t = 1 - w_s - w_c$. The $\sqrt{\tau}$ gate prevents a cheap, green material
+from scoring well when it cannot protect the food. The budget factor
+\begin{equation}
+\beta = \sqrt{\min\!\left(1,\; B/C\right)}
+\end{equation}
+treats the budget as a soft limit: a pack 2$\times$ over budget keeps 71\% of
+its score, 4$\times$ over 50\% and 12$\times$ over 29\%. Without $\beta$, cost
+entered only as one additive term, and an amber glass bottle twelve times
+over a low budget still ranked second for potato chips.
+
+\subsection{AHP and TOPSIS}
+AHP builds a $3\times 3$ pairwise comparison matrix over the criteria
+technical fit, cost and sustainability on Saaty's 1--9
+scale~\cite{saaty1980}, driven by the user's priority $\pi$: technical fit is
+three times as important as cost, technical fit versus sustainability runs
+from 5 to 1 as $\pi$ goes from 0 to 1, and sustainability versus cost from
+$1/3$ to 3. The weights are the normalised principal eigenvector, and the
+consistency ratio $CR = CI/RI$ with $CI = (\lambda_{\max} - n)/(n-1)$ stays
+below 0.04 for every value of $\pi$, well under the 0.10
+limit~\cite{saaty1980}.
+
+TOPSIS~\cite{hwang1981} then ranks the feasible materials. The decision
+matrix is vector-normalised and weighted, and each material's closeness
+coefficient is
+\begin{equation}
+CC_i = \frac{D_i^-}{D_i^+ + D_i^-},
+\end{equation}
+where $D_i^+$ and $D_i^-$ are its Euclidean distances to the ideal and
+anti-ideal solutions. Technical fit and sustainability are benefit criteria
+and cost per pack is a cost criterion. $CC_i$ is multiplied by the same
+budget factor $\beta$.
+
+\subsection{Machine-Learning Ranking Model}
+A histogram-based gradient-boosting regressor~\cite{friedman2001,pedregosa2011}
+(500 iterations, learning rate 0.05, 31 leaves) predicts the suitability of
+each scenario--material pair, and materials are ranked by the prediction.
+The 43 features comprise the scenario conditions, the food and material
+properties, and derived quantities: log OTR and WVTR, cost and CO$_2$ per
+pack, the cost-to-budget ratio, heat and cold margins, and liquid and
+carbonation flags. The shelf life and scores computed by the rule engine are
+deliberately excluded, so the model must learn these relationships from
+the raw properties. Training and test sets are split 80/20 \emph{by
+scenario}, so every test scenario is unseen.
+
+\subsection{Explainability}
+Each recommendation carries two kinds of explanation. Rule-based reasons
+state the shelf-life verdict, barrier shortfalls, temperature and format
+problems, cost against budget and CO$_2$, and are shown to non-experts as
+short ``pro'' and ``con'' tags. Model reasons come from occlusion
+attribution~\cite{zeiler2014}: each feature is replaced by its training
+median and the change in the predicted score is reported, in the spirit of
+SHAP~\cite{lundberg2017} but without extra dependencies. Global importance
+is measured by permutation importance~\cite{breiman2001}.
+
+% ===============================================================
+\section{Results}\label{sec:results}
+% ===============================================================
+\subsection{Ranking Accuracy on Unseen Scenarios}
+Table~\ref{tab:ranking} compares the rankings on the 300 held-out scenarios
+(5,400 scenario--material rows). Top-1 accuracy is the share of scenarios in
+which a method ranks the labelled best material first; the top-3 hit rate is
+the share in which that material is among its first three. The noise ceiling
+is the exact rule engine scored against the noisy labels, and it is the best
+any method can achieve. The ML model's regression error is MAE 0.049
+with $R^2 = 0.92$.
+
+\begin{table}[t]
+\caption{Ranking Accuracy on 300 Unseen Scenarios}
+\label{tab:ranking}
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{Method} & \textbf{Top-1 acc.} & \textbf{Top-3 hit rate} \\
+\midrule
+ML model (gradient boosting) & 56.0\% & \textbf{90.0\%} \\
+AHP + TOPSIS                 & 59.3\% & 87.0\% \\
+Popularity baseline          & 26.0\% & 57.7\% \\
+\midrule
+Noise ceiling (rule engine)  & 67.3\% & 92.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Because the labels contain simulated expert noise, even the exact rule
+engine picks the labelled best material first in only 67.3\% of scenarios,
+so the top-3 hit rate is the fairer measure. On it the ML model reaches
+98\% of the achievable value and clearly beats the popularity baseline
+(Fig.~\ref{fig:ranking}). AHP--TOPSIS is slightly better at top-1 and the ML
+model slightly better at top-3. This is expected, since both approximate the
+same expert knowledge. The two methods are complementary: AHP--TOPSIS is
+transparent and needs no training, while the ML model can be retrained on
+real expert or market data and can capture interactions that a fixed
+weighted formula cannot.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{ranking_comparison.png}
+\caption{Top-1 accuracy and top-3 hit rate of each ranking method on the
+held-out scenarios.}
+\label{fig:ranking}
+\end{figure}
+
+\subsection{What the Model Learned}
+The most important features by permutation importance
+(Fig.~\ref{fig:importance}) are storage temperature, target shelf life, the
+food's base shelf life, its oxygen sensitivity and the cost-to-budget ratio.
+This agrees with packaging science, where temperature and oxygen ingress
+drive most deterioration~\cite{robertson2013}, and with the soft budget
+limit of~\eqref{eq:rule}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{feature_importance.png}
+\caption{Permutation importance of the twelve most important features.}
+\label{fig:importance}
+\end{figure}
+
+Per food, the model is weakest for bread, beer, yogurt, rice and leafy
+greens. For these foods several materials score almost equally (several
+films for low-barrier foods, or can versus glass for beer), so the best
+material is decided by small cost or sustainability differences and by
+noise.
+
+\subsection{Case Studies}
+Fig.~\ref{fig:shelf} shows the estimated shelf life of potato chips as a
+function of storage temperature. Only the metallized and aluminium-foil
+laminates reach a 120-day target, and only below about 31--34\,$^\circ$C;
+LDPE and BOPP reach at most 55--80 days. This matches industry practice,
+where chips are sold in metallized film. Table~\ref{tab:cases} lists further
+recommendations, all of which agree with common practice.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{shelf_life_vs_temperature.png}
+\caption{Estimated shelf life of potato chips versus storage temperature
+for selected materials.}
+\label{fig:shelf}
+\end{figure}
+
+\begin{table}[t]
+\caption{Example Recommendations}
+\label{tab:cases}
+\centering
+\footnotesize
+\begin{tabular}{p{2.5cm}p{3.1cm}c}
+\toprule
+\textbf{Scenario} & \textbf{Top-3 materials} & \textbf{Practice} \\
+\midrule
+Retort ready meal, 25\,$^\circ$C, 365 days &
+  Retort pouch, tinplate can, amber glass & \checkmark \\
+Leafy greens, 5\,$^\circ$C, 90\% RH, 6 days &
+  LDPE, PP, BOPP (breathable films) & \checkmark \\
+Beer, 22\,$^\circ$C, 150 days, high sustainability &
+  Tinplate can, amber glass, clear glass & \checkmark \\
+Potato chips, 30\,$^\circ$C, 120 days, low budget &
+  Metallized PET/PE, Al-foil/PE, retort laminate & \checkmark \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Real-World Validation with Open Food Facts}
+To test the system outside the synthetic data, up to 200 popular products
+per food were retrieved from Open Food Facts~\cite{off}, a crowd-sourced
+product database; 2,361 of them carried packaging tags. Product tags and the
+18 materials were mapped to five classes: plastic, paper/board, carton,
+glass and metal. Only the primary layer in contact with the food was
+compared. Each food was run under typical conditions: the reference
+temperature of its storage class, 60\% RH, a target of 80\% of its base
+shelf life, a medium budget and $\pi = 0.5$.
+
+\begin{table}[t]
+\caption{Agreement with Real Packaging (Open Food Facts)}
+\label{tab:off}
+\centering
+\begin{tabular}{p{4.2cm}cc}
+\toprule
+\textbf{Measure} & \textbf{SmartPack} & \textbf{``Plastic''} \\
+\midrule
+Most-used class in top 3 (34 foods) & \textbf{85\%} & 74\% \\
+Products whose class is recommended & \textbf{77\%} & 62\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As Table~\ref{tab:off} and Fig.~\ref{fig:off} show, SmartPack agrees with the
+market more often than a baseline that always answers ``plastic''. It
+correctly proposes glass and cans for beer, cans and retort pouches for
+retort meals, foil for chocolate, and breathable films for fresh produce.
+It misses jam and peanut butter, where glass dominates, because a single
+pack area overstates the mass of a glass jar by about a factor of two. It
+also misses tea and milk powder, which are often sold in paper-based
+composites that are not yet in the database. The miss on tomatoes is a
+category mismatch, because the source category consists mostly of canned
+tomatoes. Market practice is not necessarily the technical or environmental
+optimum, and the crowd-sourced sample is mostly European, so this check is
+indicative rather than conclusive.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\columnwidth]{openfoodfacts_validation.png}
+\caption{Real packaging classes from Open Food Facts compared with the
+SmartPack top-3 for each food.}
+\label{fig:off}
+\end{figure}
+
+% ===============================================================
+\section{Application}\label{sec:app}
+% ===============================================================
+SmartPack AI is delivered as a web application (Fig.~\ref{fig:ui}) built
+with Next.js and React on top of a FastAPI service that wraps the
+recommendation engine. It is designed for users with no packaging
+expertise. Inputs are chosen with large buttons and sliders (storage place,
+humidity, days the food must stay fresh, budget and sustainability), and the
+ranking updates as soon as an input changes. The best material is shown
+with its estimated shelf life, cost per pack and an eco score, together with
+plain pro and con tags. A bar chart compares the shelf life of the top
+options with the user's goal, and materials that cannot work are listed
+separately with the reason. An optional expert view shows the AHP weights,
+the consistency ratio and the ML and AHP--TOPSIS rankings side by side.
+Users can also add their own foods or materials by starting from a similar
+built-in item and changing only what differs; custom items are stored in
+separate database tables and can be removed. A one-click launcher installs
+all dependencies and opens the application in the browser.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{web_ui.png}
+\caption{SmartPack AI web interface: inputs (left) and the best pick with a
+shelf-life chart against the user's goal (right).}
+\label{fig:ui}
+\end{figure}
+
+% ===============================================================
+\section{Limitations and Future Work}\label{sec:limits}
+% ===============================================================
+The property values are typical literature figures, not measurements, so
+results for a specific product still require supplier data and storage
+trials. The ML model is trained on rule-generated labels and cannot be more
+correct than the rules; its value lies in providing a framework that can be
+retrained on real data. The shelf-life model uses a single pack size and
+omits headspace gas, modified-atmosphere packaging, migration and seal
+integrity, and the single pack size biases against rigid containers. Model
+explanations reflect correlations in the training data rather than
+causation, and prices and emission factors vary by region and over time.
+
+Future work will (i) replace typical values with measured data, (ii) retrain
+the model on expert ratings or company packaging records, possibly using
+Open Food Facts data as weak labels, (iii) add format-specific pack sizes,
+modified atmospheres and paper-based barrier composites, (iv) use full
+life-cycle assessment data for the sustainability score, and (v) evaluate
+learning-to-rank models~\cite{ke2017} and SHAP explanations~\cite{lundberg2017}.
+
+% ===============================================================
+\section{Conclusion}\label{sec:conclusion}
+% ===============================================================
+SmartPack AI replaces trial-and-error packaging selection with a transparent,
+data-driven recommendation. For 34 built-in foods and 18 built-in materials,
+plus any the user adds, it estimates shelf life, cost and CO$_2$ under
+user-defined conditions, ranks materials with both an AHP--TOPSIS method and
+a gradient-boosting model, and explains its choices in plain language. On
+unseen scenarios the best material is in the ML model's top three in nine
+cases out of ten, and its recommendations match the packaging most used in
+the market for 85\% of the foods studied. The modular architecture is ready
+to absorb measured property data and real expert labels as they become
+available.
+
+% ===============================================================
+\begin{thebibliography}{00}
+
+\bibitem{marsh2007} K. Marsh and B. Bugusu, ``Food packaging---roles,
+materials, and environmental issues,'' \emph{J. Food Sci.}, vol.~72, no.~3,
+pp.~R39--R55, 2007.
+
+\bibitem{fao2011} J. Gustavsson, C. Cederberg, U. Sonesson, R. van Otterdijk,
+and A. Meybeck, \emph{Global Food Losses and Food Waste: Extent, Causes and
+Prevention}. Rome, Italy: FAO, 2011.
+
+\bibitem{robertson2013} G. L. Robertson, \emph{Food Packaging: Principles and
+Practice}, 3rd~ed. Boca Raton, FL, USA: CRC Press, 2013.
+
+\bibitem{ashby2011} M. F. Ashby, \emph{Materials Selection in Mechanical
+Design}, 4th~ed. Oxford, U.K.: Butterworth-Heinemann, 2011.
+
+\bibitem{saaty1980} T. L. Saaty, \emph{The Analytic Hierarchy Process}.
+New York, NY, USA: McGraw-Hill, 1980.
+
+\bibitem{hwang1981} C.-L. Hwang and K. Yoon, \emph{Multiple Attribute
+Decision Making: Methods and Applications}. Berlin, Germany: Springer, 1981.
+
+\bibitem{yam2009} K. L. Yam, Ed., \emph{The Wiley Encyclopedia of Packaging
+Technology}, 3rd~ed. Hoboken, NJ, USA: Wiley, 2009.
+
+\bibitem{labuza1982} T. P. Labuza, \emph{Shelf-Life Dating of Foods}.
+Westport, CT, USA: Food \& Nutrition Press, 1982.
+
+\bibitem{behzadian2012} M. Behzadian, S. K. Otaghsara, M. Yazdani, and
+J. Ignatius, ``A state-of the-art survey of TOPSIS applications,''
+\emph{Expert Syst. Appl.}, vol.~39, no.~17, pp.~13051--13069, 2012.
+
+\bibitem{friedman2001} J. H. Friedman, ``Greedy function approximation: A
+gradient boosting machine,'' \emph{Ann. Statist.}, vol.~29, no.~5,
+pp.~1189--1232, 2001.
+
+\bibitem{ke2017} G. Ke \emph{et al.}, ``LightGBM: A highly efficient gradient
+boosting decision tree,'' in \emph{Proc. Adv. Neural Inf. Process. Syst.
+(NeurIPS)}, 2017, pp.~3146--3154.
+
+\bibitem{lundberg2017} S. M. Lundberg and S.-I. Lee, ``A unified approach to
+interpreting model predictions,'' in \emph{Proc. Adv. Neural Inf. Process.
+Syst. (NeurIPS)}, 2017, pp.~4765--4774.
+
+\bibitem{zeiler2014} M. D. Zeiler and R. Fergus, ``Visualizing and
+understanding convolutional networks,'' in \emph{Proc. Eur. Conf. Comput.
+Vis. (ECCV)}, 2014, pp.~818--833.
+
+\bibitem{breiman2001} L. Breiman, ``Random forests,'' \emph{Mach. Learn.},
+vol.~45, no.~1, pp.~5--32, 2001.
+
+\bibitem{pedregosa2011} F. Pedregosa \emph{et al.}, ``Scikit-learn: Machine
+learning in Python,'' \emph{J. Mach. Learn. Res.}, vol.~12, pp.~2825--2830,
+2011.
+
+\bibitem{usdafdc} U.S. Department of Agriculture, ``FoodData Central.''
+[Online]. Available: \url{https://fdc.nal.usda.gov}
+
+\bibitem{foodkeeper} USDA Food Safety and Inspection Service, ``FoodKeeper
+App.'' [Online]. Available:
+\url{https://www.foodsafety.gov/keep-food-safe/foodkeeper-app}
+
+\bibitem{off} Open Food Facts, ``Open Food Facts: The free food products
+database'' (ODbL). [Online]. Available: \url{https://world.openfoodfacts.org}
+
+\bibitem{plasticseurope} Plastics Europe, ``Eco-profiles.'' [Online].
+Available: \url{https://plasticseurope.org}
+
+\end{thebibliography}
+
+\end{document}

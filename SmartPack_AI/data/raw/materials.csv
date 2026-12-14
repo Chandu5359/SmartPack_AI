@@ -1,0 +1,19 @@
+material,family,pack_format,otr,wvtr,rh_sensitive,density_kg_m3,thickness_um,max_temp_c,min_temp_c,light_barrier,transparency,grease_resistance,wet_strength,price_usd_kg,conversion_cost_usd,co2_kg_per_kg,recyclability,biodegradable,liquid_ok,pressure_ok
+LDPE film,polyolefin,bag/pouch,3900.0,9.0,0.0,920,50,80,-50,0.05,0.9,0.5,1.0,1.4,0.008,1.9,0.5,0,1,0
+HDPE (film/bottle),polyolefin,bag/bottle,1150.0,3.5,0.0,950,50,110,-50,0.15,0.6,0.7,1.0,1.4,0.008,1.8,0.8,0,1,0
+PP film,polyolefin,pouch/tub,1750.0,5.0,0.0,905,50,125,-20,0.05,0.9,0.7,1.0,1.3,0.008,1.6,0.5,0,1,0
+BOPP film,polyolefin,bag/wrapper,1650.0,5.0,0.0,910,30,120,-40,0.05,0.95,0.7,1.0,1.5,0.008,1.7,0.5,0,0,0
+PET (bottle/tray),polyester,bottle/tray,25.0,12.0,0.0,1380,50,85,-40,0.1,0.95,0.9,1.0,1.5,0.012,2.2,0.9,0,1,1
+PVC cling film,vinyl,cling wrap,75.0,20.0,0.0,1350,50,70,-20,0.05,0.95,0.6,1.0,1.2,0.008,2.0,0.1,0,0,0
+PS tray,styrenic,tray/cup,420.0,10.0,0.0,1050,300,90,-20,0.1,0.7,0.4,1.0,1.6,0.015,3.4,0.2,0,0,0
+Nylon (PA6) film,polyamide,vacuum pouch,20.0,150.0,0.6,1140,50,200,-60,0.05,0.9,0.95,1.0,3.0,0.012,9.0,0.2,0,1,0
+PLA film,bioplastic,bag/cup,300.0,150.0,0.3,1250,50,55,-20,0.05,0.95,0.6,1.0,2.5,0.012,1.3,0.2,1,1,0
+PE/EVOH/PE multilayer,multilayer,barrier pouch/bottle,1.5,4.0,1.0,1000,80,90,-40,0.05,0.9,0.8,1.0,2.5,0.02,2.5,0.3,0,1,0
+Metallized PET/PE laminate,metallized,bag/sachet,1.0,1.0,0.0,1000,60,90,-40,0.9,0.0,0.9,1.0,2.0,0.02,2.5,0.2,0,1,0
+Aluminium foil/PE laminate,foil laminate,sachet/blister/lid,0.1,0.1,0.0,1500,80,90,-50,1.0,0.0,0.9,1.0,3.5,0.025,4.5,0.1,0,1,0
+PET/Al/PP retort laminate,foil laminate,retort pouch,0.05,0.05,0.0,1500,100,135,-40,1.0,0.0,0.95,1.0,3.8,0.035,4.8,0.05,0,1,0
+Paperboard (uncoated),fibre,box,50000.0,400.0,0.0,800,400,100,-20,0.95,0.0,0.1,0.2,1.0,0.015,1.1,0.9,1,0,0
+PE-coated paperboard,fibre composite,liquid carton/cup,3000.0,8.0,0.0,850,420,90,-30,0.95,0.0,0.7,0.85,1.3,0.02,1.3,0.6,0,1,0
+Glass jar/bottle (clear),glass,jar/bottle,0.0,0.0,0.0,2500,3000,300,-20,0.15,1.0,1.0,1.0,0.6,0.08,0.9,0.95,0,1,1
+Glass bottle (amber),glass,bottle,0.0,0.0,0.0,2500,3000,300,-20,0.95,0.5,1.0,1.0,0.65,0.08,0.9,0.95,0,1,1
+Tinplate steel can,metal,can,0.0,0.0,0.0,7800,200,300,-40,1.0,0.0,1.0,1.0,1.0,0.06,2.0,0.9,0,1,1

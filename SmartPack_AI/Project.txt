@@ -1,0 +1,14 @@
+SmartPack AI: An Intelligent System for Food Packaging Material
+Recommendation and Optimization
+Abstract
+Selecting suitable food packaging materials is essential for maintaining food quality, preventing
+spoilage, and extending shelf life. However, existing selection methods often rely on manual
+decisions, supplier recommendations, and trial-and-error testing, which can increase costs,
+consume time, and lead to food wastage. To overcome these challenges, SmartPack AI proposes
+an intelligent system that recommends suitable packaging materials based on food type, storage
+conditions, barrier properties, budget, and sustainability requirements. The system uses a
+centralized database and AI-based recommendation techniques to compare and rank materials such
+as LDPE, PET, PP, and aluminium foil. It also provides estimated shelf-life insights, cost
+comparisons, sustainability assessments, and explanations for its recommendations. The proposed
+system aims to simplify packaging material selection, reduce reliance on trial-and-error testing,
+support cost-effective decisions, and encourage sustainable food packaging practices.
